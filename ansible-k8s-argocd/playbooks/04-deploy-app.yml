@@ -22,7 +22,6 @@
         stdin: "{{ lookup('template', '../templates/argocd-application.yaml.j2') }}"
       register: app_apply
       changed_when: "'unchanged' not in app_apply.stdout"
-
     - name: Wait for the app namespace to appear
       ansible.builtin.command: kubectl get namespace {{ app_namespace }}
       register: ns
@@ -30,7 +29,13 @@
       delay: 5
       until: ns.rc == 0
       changed_when: false
-
+    - name: Wait for Argo CD to create the deployment
+      ansible.builtin.command: kubectl -n {{ app_namespace }} get deployment {{ app_name }}
+      register: deploy_exists
+      retries: 30
+      delay: 10
+      until: deploy_exists.rc == 0
+      changed_when: false
     - name: Wait for the message-app deployment to be available
       ansible.builtin.command: >-
         kubectl -n {{ app_namespace }} wait --for=condition=Available
