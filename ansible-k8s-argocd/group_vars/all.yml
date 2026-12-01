@@ -1,16 +1,15 @@
 ---
 # ---- Canonical Kubernetes (snap "k8s") ----
-# Leave empty for the snap's default channel, or pin one, e.g. "1.33-classic/stable"
 k8s_channel: "1.35-classic/stable"
 
 # ---- Argo CD (Helm) ----
 argocd_namespace: argocd
-argocd_chart_version: "10.20.0"        # empty = latest chart; or pin, e.g. "7.7.0"
+argocd_chart_version: "10.20.0"        
 argocd_release_name: argocd
 
 # ---- GitHub repository access ----
-github_repo_url: "https://github.com/Bishesna18/docker-app.git"
-github_auth_method: https       # "https" (username + token)  or  "ssh" (deploy key)
+github_creds_url: "https://github.com/Bishesna18"
+github_auth_method: https    
 
 # https method
 github_username: "Bishesna18"
@@ -23,7 +22,8 @@ github_ssh_key_path: "~/.ssh/argocd-deploy-key"
 kubeconfig_path: /home/ubuntu/.kube/config
 
 # ---- Application deployed by Argo CD (playbook 04) ----
-app_name: message-app
-app_namespace: message-app
-app_chart_path: app             # folder in your GitHub repo that contains Chart.yaml
-app_target_revision: HEAD       # branch, tag or HEAD
+
+gitops_repo_url: "https://github.com/Bishesna18/gitops-repo.git"
+gitops_revision: main
+gitops_apps_path: apps
+monitoring_namespace: monitoring

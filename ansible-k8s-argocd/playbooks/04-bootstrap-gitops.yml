@@ -1,0 +1,48 @@
+- name: Bootstrap Argo CD with the gitops root app
+  hosts: k8s
+  become: false
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path}}"
+  vars_prompt:
+    - name: grafana_admin_password
+      prompt: "Grafana admin password (input hidden)"
+      private: true
+  tasks:
+    - name: create the monitoring namespace
+      ansible.builtin.shell: >-
+        kubectl create namespace {{ monitoring_namespace }} --dry-run=client -o yaml
+        | Kubectl apply -f -
+      changed_when: false
+    - name: create the grafana admin secret ( password never stored in git)
+      ansible.builtin.shell: >-
+        kubectl -n {{ monitoring_namespace}} create secret generic grafana-admin
+        --from-literal=admin-user=admin
+        --from-literal=admin-password='{{ grafana_admin_password }}' 
+        --dry-run=client -o yaml | kubectl apply -f -
+      changed_when: false
+      no_log: true
+    - name: Apply the root Application
+      ansible.builtin.command: kubectl apply -f -
+      args:
+        stdin: "{{ lookup('template', '../templates/root-app.yaml.j2') }}"
+      register: root_apply
+      changed_when: "'unchanged' not in root_apply.stdout"
+    - name: Wait for  argocd to create the child applications
+      ansible.builtin.shell: >-
+        kubectl -n {{ argocd_namespace }} get applications --no-headers | grep -vc '^root '
+      register: child_apps
+      retries: 30
+      delay: 10
+      until: child_apps.stdout | int >= 3
+      changed_when: false
+      failed_when: false
+    - name: show Application status
+      ansible.builtin.command: kubectl -n {{ argocd_namespace }} get applications
+      register: apps
+      changed_when: false
+    - name: Result 
+      ansible.builtin.debug:
+       msg:
+         - "{{ apps.stdout_lines }}"
+         - "Argo CD: ssh -i <key> -L 8080:localhost:8080 ubuntu@{{ ansible_host }}  then  kubectl -n {{ argocd_namespace }} port-forward svc/{{ argocd_release_name }}-server 8080:443"
+         - "Grafana: ssh -i <key> -L 3000:localhost:3000 ubuntu@{{ ansible_host }}  then  kubectl -n {{ monitoring_namespace }} port-forward svc/kube-prometheus-stack-grafana 3000:80"
