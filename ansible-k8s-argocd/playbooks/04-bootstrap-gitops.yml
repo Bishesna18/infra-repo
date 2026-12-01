@@ -11,7 +11,7 @@
     - name: create the monitoring namespace
       ansible.builtin.shell: >-
         kubectl create namespace {{ monitoring_namespace }} --dry-run=client -o yaml
-        | Kubectl apply -f -
+        | kubectl apply -f -
       changed_when: false
     - name: create the grafana admin secret ( password never stored in git)
       ansible.builtin.shell: >-
