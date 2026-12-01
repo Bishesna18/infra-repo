@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "AWS region where resources will be created"
   type        = string
-  default     = "ap-south-1"
+  default     = "ap-southeast-2"
 }
 
 variable "vpc_cidr" {
@@ -19,10 +19,10 @@ variable "subnet_cidr" {
 variable "instance_type" {
   description = "EC2 instance type"
   type        = string
-  default     = "t2.micro"
+  default     = "m7i-flex.large"
 }
 
 variable "ssh_allowed_cidr" {
-  description = "103.10.28.173/32"
+  description = "Your public IP with /32, allowed to SSH"
   type        = string
 }
