@@ -1,0 +1,92 @@
+app:
+  name: message-app
+  replicaCount: 2            # ignored when autoscaling.enabled is true
+  image:
+    repository: bishesna/message-app
+    tag: "0.1"
+    pullPolicy: IfNotPresent
+  containerPort: 7000
+  waitForDb: true            # init container waits for MySQL before the app starts
+
+  service:
+    type: NodePort
+    port: 80
+    nodePort: 30004
+
+  podLabels: {}
+  podAnnotations: {}
+
+  # Required for HPA: CPU % is measured against requests.cpu
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+  livenessProbe:
+    tcpSocket:
+      port: http             # only checks Flask is listening (not the DB)
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    failureThreshold: 3
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http             # "/" queries MySQL, so this checks app + DB
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  # HPA - needs metrics-server in the cluster
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+    # targetMemoryUtilizationPercentage: 80
+
+  # Ingress - needs an ingress controller (e.g. ingress-nginx) in the cluster
+  ingress:
+    enabled: false
+    className: nginx
+    host: message-app.local
+    annotations: {}
+    tls: []
+    #  - secretName: message-app-tls
+    #    hosts:
+    #      - message-app.local
+
+  # PodDisruptionBudget - keep replicaCount / minReplicas at 2+ when this is on
+  pdb:
+    enabled: true
+    maxUnavailable: 1        # or use minAvailable: 1 (not both)
+
+db:
+  name: mysql                # also becomes MYSQL_HOST for the app
+  image:
+    repository: mysql
+    tag: "8"
+    pullPolicy: IfNotPresent
+  port: 3306
+  rootPassword: "admin"
+  database: "mydb"
+  user: "root"
+  storage: 2Gi
+  storageClassName: ""       # empty = cluster default ("standard" on your cluster)
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+# Monitoring hooks for Grafana Alloy (the monitoring stack itself is installed separately)
+monitoring:
+  metrics:
+    # Turn on only after the app exposes /metrics (e.g. prometheus-flask-exporter),
+    # otherwise Alloy will scrape a 404.
+    enabled: false
+    path: /metrics
