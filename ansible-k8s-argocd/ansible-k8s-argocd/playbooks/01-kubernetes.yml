@@ -1,0 +1,92 @@
+---
+# Single-node Canonical Kubernetes (control plane + workloads on the same server).
+- name: Install Canonical Kubernetes, kubectl and Helm
+  hosts: k8s
+  become: true
+  tasks:
+    - name: Update apt cache and install basic packages
+      ansible.builtin.apt:
+        name: [curl, ca-certificates]
+        state: present
+        update_cache: true
+
+    - name: Check if Canonical Kubernetes snap is installed
+      ansible.builtin.command: snap list k8s
+      register: k8s_snap
+      changed_when: false
+      failed_when: false
+
+    - name: Install Canonical Kubernetes snap
+      ansible.builtin.command: >-
+        snap install k8s --classic
+        {{ ('--channel=' ~ k8s_channel) if k8s_channel | length > 0 else '' }}
+      when: k8s_snap.rc != 0
+
+    - name: Check whether the cluster is already bootstrapped
+      ansible.builtin.command: k8s status
+      register: k8s_state
+      changed_when: false
+      failed_when: false
+
+    - name: Bootstrap the Kubernetes cluster (single node)
+      ansible.builtin.command: k8s bootstrap
+      when: k8s_state.rc != 0
+
+    - name: Wait until Kubernetes is ready
+      ansible.builtin.command: k8s status --wait-ready --timeout 600s
+      changed_when: false
+
+    - name: Check if kubectl snap is installed
+      ansible.builtin.command: snap list kubectl
+      register: kubectl_snap
+      changed_when: false
+      failed_when: false
+
+    - name: Install kubectl
+      ansible.builtin.command: snap install kubectl --classic
+      when: kubectl_snap.rc != 0
+
+    - name: Check if Helm snap is installed
+      ansible.builtin.command: snap list helm
+      register: helm_snap
+      changed_when: false
+      failed_when: false
+
+    - name: Install Helm
+      ansible.builtin.command: snap install helm --classic
+      when: helm_snap.rc != 0
+
+    - name: Create ~/.kube for the ubuntu user
+      ansible.builtin.file:
+        path: /home/ubuntu/.kube
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0700"
+
+    - name: Read kubeconfig from Kubernetes
+      ansible.builtin.command: k8s config
+      register: kubeconfig_out
+      changed_when: false
+      no_log: true
+
+    - name: Save kubeconfig for the ubuntu user (used by kubectl and Helm)
+      ansible.builtin.copy:
+        content: "{{ kubeconfig_out.stdout }}\n"
+        dest: "{{ kubeconfig_path }}"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+      no_log: true
+
+    - name: Show cluster nodes
+      ansible.builtin.command: kubectl get nodes
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+      become: false
+      register: nodes
+      changed_when: false
+
+    - name: Print nodes
+      ansible.builtin.debug:
+        var: nodes.stdout_lines

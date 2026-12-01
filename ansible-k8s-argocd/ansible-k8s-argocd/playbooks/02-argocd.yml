@@ -1,0 +1,52 @@
+---
+# Installs Argo CD with Helm.
+- name: Install Argo CD using Helm
+  hosts: k8s
+  become: false
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  tasks:
+    - name: Add the Argo Helm repository
+      ansible.builtin.command: helm repo add argo https://argoproj.github.io/argo-helm --force-update
+      changed_when: false
+
+    - name: Update Helm repositories
+      ansible.builtin.command: helm repo update
+      changed_when: false
+
+    - name: Copy Argo CD Helm values
+      ansible.builtin.template:
+        src: ../templates/argocd-values.yaml.j2
+        dest: /home/ubuntu/argocd-values.yaml
+        mode: "0644"
+
+    - name: Install or upgrade Argo CD
+      ansible.builtin.command: >-
+        helm upgrade --install {{ argocd_release_name }} argo/argo-cd
+        --namespace {{ argocd_namespace }} --create-namespace
+        --values /home/ubuntu/argocd-values.yaml
+        {{ ('--version ' ~ argocd_chart_version) if argocd_chart_version | length > 0 else '' }}
+        --wait --timeout 10m
+      register: helm_result
+      changed_when: "'STATUS: deployed' in helm_result.stdout"
+
+    - name: Wait for the Argo CD server to be ready
+      ansible.builtin.command: >-
+        kubectl -n {{ argocd_namespace }} rollout status deploy/{{ argocd_release_name }}-server --timeout=300s
+      changed_when: false
+
+    - name: Read the initial admin password
+      ansible.builtin.shell: >-
+        kubectl -n {{ argocd_namespace }} get secret argocd-initial-admin-secret
+        -o jsonpath='{.data.password}' | base64 -d
+      register: argocd_password
+      changed_when: false
+      failed_when: false
+
+    - name: Argo CD login details
+      ansible.builtin.debug:
+        msg:
+          - "Username: admin"
+          - "Password: {{ argocd_password.stdout | default('(secret not found - already changed or deleted)') }}"
+          - "UI access: ssh -i <key> -L 8080:localhost:8080 ubuntu@{{ ansible_host }}, then on the server run: kubectl -n {{ argocd_namespace }} port-forward svc/{{ argocd_release_name }}-server 8080:443"
+          - "Then open https://localhost:8080 in your browser."

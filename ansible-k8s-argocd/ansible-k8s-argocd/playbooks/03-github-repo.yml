@@ -1,0 +1,33 @@
+---
+# Gives Argo CD access to your GitHub repository by creating a repository Secret.
+- name: Configure GitHub repository access for Argo CD
+  hosts: k8s
+  become: false
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+
+  vars_prompt:
+    - name: github_token
+      prompt: "GitHub Personal Access Token (read-only, input hidden; ignored for ssh)"
+      private: true
+      default: "not-used"
+
+  tasks:
+    - name: Create or update the repository Secret in Argo CD
+      ansible.builtin.command: kubectl apply -f -
+      args:
+        stdin: "{{ lookup('template', '../templates/github-repo-secret.yaml.j2') }}"
+      register: repo_secret
+      changed_when: "'unchanged' not in repo_secret.stdout"
+      no_log: true   # hides the token from output
+
+    - name: Confirm the Secret exists
+      ansible.builtin.command: >-
+        kubectl -n {{ argocd_namespace }} get secret github-repo
+        -o custom-columns=NAME:.metadata.name,TYPE:.metadata.labels.argocd\.argoproj\.io/secret-type
+      changed_when: false
+      register: secret_check
+
+    - name: Result
+      ansible.builtin.debug:
+        var: secret_check.stdout_lines
