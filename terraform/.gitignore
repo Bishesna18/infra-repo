@@ -1,0 +1,14 @@
+# Terraform working files
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Keep private SSH keys out of Git
+terraform-aws-key
+terraform-aws-key.*
+!terraform-aws-key.pub
+
+# Local variable files may contain personal settings
+terraform.tfvars
