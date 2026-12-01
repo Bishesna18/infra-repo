@@ -4921,7 +4921,7 @@ prometheus:
 
     ## How long to retain metrics
     ##
-    retention: 3d
+    retention: 2d
 
     ## Maximum size of metrics
     ## Unit format should be in the form of "50GiB"
@@ -5033,7 +5033,12 @@ prometheus:
 
     ## Resource limits & requests
     ##
-    resources: {}
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 1Gi
     # requests:
     #   memory: 400Mi
 
