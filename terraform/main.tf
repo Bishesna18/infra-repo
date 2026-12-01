@@ -96,4 +96,7 @@ resource "aws_instance" "server" {
   tags = {
     Name = "project-ec2"
   }
+  lifecycle {                                         
+    ignore_changes = [ami, associate_public_ip_address]
+  }
 }
